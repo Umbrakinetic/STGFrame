@@ -29,7 +29,11 @@ func _ready() -> void:
 	scale = Vector2.ZERO
 	var tween : = Tool.quick_tween(self, "global_rotation_degrees", global_rotation_degrees + 360, 0.5)
 	tween.parallel().tween_property(self, "scale", Vector2.ONE, 0.3)
-	#tracking_player = true
+	
+	Stage.player.died.connect(func(): 
+		tracking_player = false
+		velocity = Vector2.ZERO
+		)
 
 func _physics_process(delta: float) -> void:
 	if not tracking_player:

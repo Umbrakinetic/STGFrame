@@ -65,10 +65,10 @@ func _process(delta: float) -> void:
 	if status == ResourceLoader.THREAD_LOAD_LOADED:
 		var next_scene = ResourceLoader.load_threaded_get(next_scene_path)
 		get_tree().change_scene_to_packed(next_scene)
+		await get_tree().scene_changed
 		if next_scene.resource_path.contains("stage"):
-			await get_tree().scene_changed
 			get_tree().current_scene.set_script(next_stage_script)
-			get_tree().current_scene.start()
+			get_tree().current_scene._ready()
 			
 		fade_out()
 		transitioning = false
@@ -76,4 +76,4 @@ func _process(delta: float) -> void:
 
 func next_stage(stage: GDScript):
 	get_tree().current_scene.set_script(stage)
-	get_tree().current_scene.start()
+	get_tree().current_scene._ready()

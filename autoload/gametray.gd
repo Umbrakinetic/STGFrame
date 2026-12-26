@@ -1,5 +1,7 @@
 extends Node2D
 
+signal player_defined
+
 var chosen_player_type: PackedScene
 
 ## The order of stages in a full run.

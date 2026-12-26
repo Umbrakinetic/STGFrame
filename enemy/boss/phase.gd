@@ -15,7 +15,7 @@ signal ended
 func get_phase_time() -> int:
 	return phase_time
 
-func start() -> void:
+func _ready() -> void:
 	pass
 
 func end_phase() -> void:

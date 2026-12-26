@@ -18,15 +18,8 @@ var bomb_texture = preload("uid://cfpshct2k52qa")
 ## when ending a boss's phase with damage from a bomb(???)
 var tracking_boss_health: bool = true
 
-
 func _ready() -> void:
-	%BossInfo.hide()
-	
-	reset_spell_ui()
-
-## The reason this is not a _ready() function is because it fires before Stage.player is defined;
-## So it is only manually called *after* that variable is defined.
-func start_ui() -> void:
+	await Gametray.player_defined
 	if player != null: return
 	player = Stage.player
 	Stage.player.resources_updated.connect(update_resources)
@@ -36,7 +29,11 @@ func start_ui() -> void:
 		graze_count += 1
 		%GrazeCount.text = str(graze_count)
 	)
-
+	
+	%BossInfo.hide()
+	
+	reset_spell_ui()
+	
 func boss_added() -> void:
 	%BossInfo.show()
 	boss = Gametray.get_node("Boss")

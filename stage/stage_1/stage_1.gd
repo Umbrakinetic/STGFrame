@@ -1,11 +1,11 @@
 extends Stage
 
-func start():
+func _ready():
 	background_scene = preload("uid://bnvr4tc24o5q0")
 	spellcard_background_scene = preload("uid://c066duutcevli")
 	sections = [enemy_tst_1, boss_tst_1]
 	
-	super.start()
+	super._ready()
 
 func _physics_process(delta: float) -> void:
 	super._physics_process(delta)

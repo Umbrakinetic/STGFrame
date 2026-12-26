@@ -4,7 +4,7 @@ var circle_count = 18
 var circle_radius = 128
 var circle_angle = randi()
 
-func start() -> void:
+func _ready() -> void:
 	boss.invincible = true
 	var move_tween = Tool.quick_tween(boss, "global_position", Vector2.ZERO, 1, Tween.EASE_IN, Tween.TRANS_LINEAR)
 	await move_tween.finished

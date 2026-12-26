@@ -1,7 +1,11 @@
 class_name Stage
 extends Node2D
 
-static var player: Player
+signal player_defined
+static var player: Player:
+	set(value):
+		player = value
+		Gametray.player_defined.emit()
 
 var player_scene: PackedScene = Gametray.chosen_player_type
 var background_scene: PackedScene
@@ -16,23 +20,24 @@ var boss: Enemy
 signal section_cleared
 signal all_sections_cleared
 
-func start():
+func _ready():
 	if player == null:
 		player = player_scene.instantiate()
 		add_child(player)
 		player.global_position = Vector2(0, 512)
+		await Gametray.player_defined
+	
 	if background_scene != null:
 		background = background_scene.instantiate()
 		add_child(background)
 		background.global_position = Vector2(-384, -240)
 	else: printerr("no background provided for this stage!")
+	
 	if spellcard_background_scene != null:
 		spellcard_background = spellcard_background_scene.instantiate()
 		add_child(spellcard_background)
 		spellcard_background.global_position = Vector2(-384, -240)
 	else: printerr("no spellcard background provided for this stage!")
-	
-	%GameUI.start_ui()
 	
 	background_fadein()
 	

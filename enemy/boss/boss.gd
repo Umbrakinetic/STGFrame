@@ -62,7 +62,7 @@ func start_phase() -> void:
 	$Phase.set_script(phases[current_collection_num][current_phase_num])
 	$Phase.boss = self
 	health = $Phase.phase_health
-	$Phase.start()
+	$Phase._ready()
 	await get_tree().physics_frame
 	emit_signal("phase_started")
 

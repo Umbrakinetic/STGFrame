@@ -81,11 +81,10 @@ func background_fadeout():
 ## There is a (purely cosmetic) delay where the bullets further away take longer to delete.
 ## The moment this function is run, all previously-spawned enemy bullets can no longer hit the player.
 static func clear_all_bullets(from: Vector2) -> void:
-	var bullets: Array[Node] = Gametray.bullet_list
-	bullets = Tool.sort_closest(bullets, from)
+	var bullets: Array = Tool.sort_closest(Gametray.bullet_list, from)
 	var a_pos: int = 0
 	for i in bullets:
-		if not i.is_in_group("playerbullet"):
+		if not i.player_bullet:
 			i.start_free(Danmaku.DELETE_FADEGROW, a_pos / 1024.0)
 			a_pos += 1
 

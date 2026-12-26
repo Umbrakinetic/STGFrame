@@ -130,7 +130,7 @@ shape = SubResource("CircleShape2D_g6k8r")
 unique_name_in_owner = true
 z_index = 50
 collision_layer = 0
-collision_mask = 44
+collision_mask = 40
 monitorable = false
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="Grazebox" unique_id=1581953984]
@@ -141,7 +141,7 @@ shape = SubResource("CircleShape2D_4flbx")
 unique_name_in_owner = true
 z_index = 50
 collision_layer = 0
-collision_mask = 12
+collision_mask = 8
 monitorable = false
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="Hitbox" unique_id=1506896550]
@@ -198,8 +198,6 @@ shape = SubResource("CircleShape2D_g4v7s")
 disabled = true
 
 [connection signal="area_entered" from="Grazebox" to="." method="_on_grazebox_area_entered"]
-[connection signal="body_entered" from="Grazebox" to="." method="_on_grazebox_body_entered"]
 [connection signal="area_entered" from="Hitbox" to="." method="_on_hitbox_area_entered"]
-[connection signal="body_entered" from="Hitbox" to="." method="_on_hitbox_body_entered"]
 [connection signal="timeout" from="InvincibilityTimer" to="." method="_on_invincibility_timer_timeout"]
 [connection signal="area_entered" from="ItemAutoCollectRange" to="." method="_on_item_auto_collect_area_entered"]

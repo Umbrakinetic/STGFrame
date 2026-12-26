@@ -30,7 +30,7 @@ func loop():
 				#i.set_passive_rotation(1)
 				i.set_size(Vector2.ONE + (Vector2.ONE * (count + 0.5)))
 				i.curve = 0.4 * curve_direction
-				i.get_node("Sprite").color = Color.from_ok_hsl(hue, 1, 0.5)
+				i.set_color(Color.from_ok_hsl(hue, 1, 0.5))
 				hue += 1.0/c.size()
 			
 			attack_count += 1

@@ -18,7 +18,7 @@ offset_bottom = -272.0
 unique_name_in_owner = true
 position = Vector2(0, 192)
 collision_layer = 16
-collision_mask = 6
+collision_mask = 2
 script = ExtResource("2_v3mmb")
 
 [node name="CollisionPolygon2D" type="CollisionPolygon2D" parent="ClearBorder" unique_id=253237249]
@@ -39,4 +39,3 @@ polygon = PackedVector2Array(-384, -240, -384, 656, 384, 656, 384, -240)
 position = Vector2(192, 208)
 
 [connection signal="area_entered" from="ClearBorder" to="ClearBorder" method="_on_area_entered"]
-[connection signal="body_exited" from="ClearBorder" to="ClearBorder" method="_on_body_exited"]

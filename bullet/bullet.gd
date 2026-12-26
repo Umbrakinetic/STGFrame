@@ -1,178 +1,293 @@
-class_name Bullet extends CharacterBody2D
+## A single bullet.
+##
+## This is a plain Object rather than a Node, which is what keeps it cheap. It has no children,
+## no physics body and no _process() of its own: BulletManager moves, collides and draws every bullet.
+## Create bullets with Danmaku.spawn_bullet(), never with Bullet.new().
+##
+## Bullets are freed for real by the BulletManager. If you hold on to one across an "await",
+## check is_instance_valid(bullet) before using it, the same as you would for a node.
+class_name Bullet extends Object
 
 signal finished_spawning
 
 signal acceleration_finished
 
-signal started_freeing
+signal started_freeing(bullet: Bullet)
 
-var parented: bool = false
+## How long the clearing animation lasts, in seconds.
+const DELETE_TIME: float = 0.2
 
-var accelerating: bool = false
+## The radius of a hitbox before the bullet type's hitbox transform is applied (see Danmaku.type_dict).
+const HITBOX_RADIUS: float = 10.0
 
-var animated: bool = false
+#region Movement
 
-## How fast the bullet is moving.
-@export var speed: float = 1
-func get_speed():
+var position: Vector2
+
+## Bullets have no parent, so this is always the same as position.
+var global_position: Vector2:
+	get: return position
+	set(value): position = value
+
+## In pixels per second.
+var velocity: Vector2
+
+## In radians. While the bullet is alive, this follows its velocity.
+var rotation: float = 0
+
+var rotation_degrees: float:
+	get: return rad_to_deg(rotation)
+	set(value): rotation = deg_to_rad(value)
+
+## How fast the bullet is moving, in pixels per frame.
+var speed: float = 1
+func get_speed() -> float:
 	return velocity.length() / 60
-func set_speed(value):
+func set_speed(value: float) -> void:
 	speed = value
 	update_velocity(speed, angle)
 
 ## In degrees, which direction the bullet is facing.
-@export var angle: float = 0
-func get_angle():
+var angle: float = 0
+func get_angle() -> float:
 	if velocity.is_zero_approx():
 		return angle
 	else:
 		return rad_to_deg(velocity.angle())
-func set_angle(value) -> void:
+func set_angle(value: float) -> void:
 	angle = value
-	rotation_degrees = value
+	rotation = _to_rotation(value)
 	update_velocity(speed, angle)
 
 ## in degrees, how much a bullet's angle changes per frame.
-@export var curve: float = 0 
+var curve: float = 0
 
-## The bullet's size.
-@export var size: Vector2 = Vector2(1, 1)
-func set_size(value) -> void:
-	size = value
-	scale = value
+## In radians, how much the bullet spins per frame on top of facing its direction.
+var spin: float = 0
+var init_spin: float = 0
+
+var accelerating: bool = false
+var accel_tween: Tween
+
+#endregion
+
+#region Appearance
+
+var bullet_type: Danmaku.Bullet_Type = Danmaku.TYPE_CIRCLE:
+	set(value):
+		bullet_type = value
+		var shape: PackedVector2Array = Danmaku.type_dict[value][2]
+		hitbox = Transform2D(shape[0], shape[1], shape[2])
+		harmless = hitbox == Transform2D(Vector2.ZERO, Vector2.ZERO, Vector2.ZERO)
+		_update_bound()
+
+var color: Color = Color.RED
+
+var inverted_color: bool = false
+
+## Changes the bullet's blending mode from MIX to ADD.
+## Purely aesthetic, just makes some nice contrast.
+var add_blending: bool = true
+
+## Tints the whole bullet. Its alpha is the bullet's transparency.
+var modulate: Color = Color.WHITE
 
 ## The bullet's transparency.
-@export var alpha: float = 1
-func set_alpha(value) -> void:
-	alpha = clamp(value, 0, 1)
-	modulate.a = alpha
+var alpha: float:
+	get: return modulate.a
+	set(value): modulate.a = clampf(value, 0, 1)
+func set_alpha(value: float) -> void:
+	alpha = value
 func get_alpha() -> float:
 	return modulate.a
 
+## The bullet's size. This scales the hitbox too.
+var size: Vector2 = Vector2.ONE:
+	set(value):
+		size = value
+		_update_bound()
+func set_size(value: Vector2) -> void:
+	size = value
+
+## The same as size.
+var scale: Vector2:
+	get: return size
+	set(value): size = value
+
+## Bullets with a higher z_index are drawn on top.
+var z_index: int = 0
+
+## In degrees, how much the sprite turns per physics frame. Does not affect the hitbox or direction.
+var passive_rotation: float = 0
+var sprite_rotation: float = 0
+
+#endregion
+
+#region State
+
 ## In seconds, how long the bullet delays before firing.
 ## The bullet cannot be cancelled and it cannot hit the player during this time.
-@export var delay: float = 0.2
+var delay: float = 0.2
 
 ## In frames, how long the bullet persists in-game before disappearing. Set to -1 to let it persist indefinitely (do so with caution).
-@export var lifetime_frames: int = 720
+var lifetime_frames: int = 720
 
 ## if a bullet is able to be deleted by most usual bullet clearing methods, such as special attacks or hitting an obstacle, it is considered cancellable. 
 ## A bullet should not be cancellable if it has significant importance to a pattern such that a pattern would break in an irrecoverable way without it.
 ## This can also be used if you just want to be mean to the player and don't want them to cancel bullets for whatever reason.
-@export var cancellable: bool = true
+var cancellable: bool = true
+
+## Player bullets hit enemies instead of the player. Set with Danmaku.set_player_bullet().
+var player_bullet: bool = false
+
+## How much health a player bullet takes from an enemy.
+var damage: float = 10
+
+## Has the player already grazed this bullet?
+var grazed: bool = false
 
 var spawning: bool = true
 
 ## is the current bullet in the start_free() process?
 var freeing: bool = false
 
-var accel_tween: Tween
+## The bullet is finished, and BulletManager will free it on its next pass.
+var dead: bool = false
 
-## the point of collision between a bullet and a colliding object.
-var collision_point: Vector2
+## The bullet type's hitbox: a circle of HITBOX_RADIUS, stretched and moved by this transform.
+var hitbox: Transform2D
 
-## Changes the bullet's blending mode from MIX to ADD.
-## Purely aesthetic, just makes some nice contrast.
-var add_blending: bool = true:
-	set(value):
-		%Sprite.material = %Sprite.material.duplicate()
-		add_blending = value
-		if value: %Sprite.material.blend_mode = 1
-		else: %Sprite.material.blend_mode = 0
+## True for bullet types without a hitbox (TYPE_SLAVE). They never hit anything.
+var harmless: bool = false
 
-var spin: float = 0
-var init_spin: float = 0
+var hitbox_disabled: bool = true
 
-@onready var sprite: Node2D = %Sprite
-@onready var hitbox: CollisionShape2D = %Hitbox
+## No part of the hitbox is further than this from the bullet's position.
+var bound: float = 0
 
-func _ready() -> void:
-	rotation_degrees = get_angle()
+## The enemies a player bullet is currently touching, so that each one is only hit on contact.
+var touching: Array[Enemy] = []
+
+## Whether the bullet has been inside the stage's ClearBorder yet.
+var entered_field: bool = false
+
+# Used by the spawning and clearing animations. These only change how the bullet is drawn.
+var _anim_time: float = 0
+var _predelay: float = 0
+var _delete_type: int = Danmaku.DELETE_FADEGROW
+var _anim_scale: float = 1
+var _anim_alpha: float = 1
+
+var _tweens: Array[Tween] = []
+
+#endregion
+
+## Called by BulletManager once the code that spawned the bullet is done setting it up.
+func begin() -> void:
+	if dead or freeing: return
+	rotation = _to_rotation(get_angle())
 	if delay > 0:
-		set_size(size * 2)
-		var spawn_modulate = modulate.a
-		modulate.a = 0
-		var tween: = create_tween().set_pause_mode(Tween.TWEEN_PAUSE_STOP)
-		tween.tween_property(self, "modulate:a", spawn_modulate, delay)
-		tween.parallel().tween_method(set_size, size, size / 2, delay)
-		disable_hitbox()
-		
-		await tween.finished
-		enable_hitbox()
-	spawning = false
-	emit_signal("finished_spawning")
+		_anim_scale = 2
+		_anim_alpha = 0
+	else:
+		_finish_spawning()
 
-func _physics_process(delta: float) -> void:
+func _finish_spawning() -> void:
+	_anim_scale = 1
+	_anim_alpha = 1
+	spawning = false
+	enable_hitbox()
+	finished_spawning.emit()
+
+## Advances the bullet by one physics frame, and clears it if it leaves clear_area. Called by BulletManager.
+## Returns whether the bullet can hit something afterwards.
+func tick(delta: float, clear_area: Rect2) -> bool:
+	if dead: return false
+	
 	# Automatically handles the rotation.
 	if spin: init_spin += spin
-	global_rotation = velocity.angle() + init_spin
+	rotation = velocity.angle() + init_spin
+	if passive_rotation: sprite_rotation += deg_to_rad(passive_rotation)
 	
 	# Curves the bullet's trajectory.
 	if curve != 0:
 		set_angle(get_angle() + curve)
 	
-	# Ticks down the bullet's lifetime, freeing the bullet at 0.
-	if lifetime_frames > 0: 
-		lifetime_frames -= 1
-		if lifetime_frames == 0 and not freeing: start_free()
+	if freeing:
+		_tick_freeing(delta)
+	else:
+		# Ticks down the bullet's lifetime, freeing the bullet at 0.
+		if lifetime_frames > 0:
+			lifetime_frames -= 1
+			if lifetime_frames == 0: start_free()
+		if spawning and not freeing:
+			_anim_time += delta
+			if _anim_time >= delay:
+				_finish_spawning()
+			else:
+				_anim_alpha = _anim_time / delay
+				_anim_scale = 2 - _anim_alpha
 	
 	if not spawning:
-		var collision: = move_and_collide((velocity / 60.0) * Engine.time_scale)
-
-# Function to salvage everything that is not directly related to the bullet.
-# the bullet's components, like its sprite, are freed. Children bullets are reparented to the Gametray.
-func start_free(delete_type: Variant = 1, predelay: float = 0.0) -> void:
-	emit_signal("started_freeing", self)
-	kill_acceleration()
-	set_speed(get_speed() / 10)
-	freeing = true
-	disable_hitbox()
+		position += velocity * (Engine.time_scale / 60.0)
 	
-	if predelay != 0: await Tool.quick_timer(predelay).timeout
-	
-	var delete_time: float = 0.2
-	var tween: Tween = create_tween().set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CIRC).set_pause_mode(Tween.TWEEN_PAUSE_STOP)
-	match delete_type: 
-		Danmaku.DELETE_INSTANT:
-			queue_free()
-			return
-		Danmaku.DELETE_FADEGROW:
-			tween.tween_method(set_size, size, size * 2, delete_time)
-			tween.parallel().tween_method(set_alpha, get_alpha(), 0, delete_time)
-		Danmaku.DELETE_FADE:
-			tween.tween_method(set_alpha, get_alpha(), 0, delete_time)
-	await tween.finished
-	queue_free()
+	if hitbox_disabled: return false
+	if clear_area.has_point(position):
+		entered_field = true
+	elif entered_field and not clear_area.grow(bound).has_point(position):
+		start_free()
+		return false
+	return not harmless
 
+func _tick_freeing(delta: float) -> void:
+	if _predelay > 0:
+		_predelay -= delta
+		return
+	_anim_time += delta
+	if _anim_time >= DELETE_TIME:
+		dead = true
+		return
+	# The same curve as a Tween with EASE_OUT and TRANS_CIRC.
+	var t: float = _anim_time / DELETE_TIME - 1
+	var progress: float = sqrt(1 - t * t)
+	_anim_alpha = 1 - progress
+	if _delete_type != Danmaku.DELETE_FADE:
+		_anim_scale = 1 + progress
 
-# Updates the linear velocity to match the current speed & angle.
-func update_velocity (current_speed: float, current_angle: float) -> void:
+## Clears the bullet. From this moment on it can no longer hit anything.
+## predelay is how many seconds to wait before the clearing animation starts.
+func start_free(delete_type: int = Danmaku.DELETE_FADEGROW, predelay: float = 0.0) -> void:
+	if dead: return
+	if not freeing:
+		freeing = true
+		started_freeing.emit(self)
+		kill_acceleration()
+		set_speed(get_speed() / 10)
+		disable_hitbox()
+		_delete_type = delete_type
+		_predelay = predelay
+		_anim_time = 0
+	if delete_type == Danmaku.DELETE_INSTANT and predelay <= 0:
+		dead = true
+
+## Removes the bullet without any animation or signal.
+func queue_free() -> void:
+	dead = true
+
+## Updates the linear velocity to match the current speed & angle.
+func update_velocity(current_speed: float, current_angle: float) -> void:
+	# Not Vector2.from_angle(), which is too imprecise for huge angles such as those from randi().
 	var radian: float = deg_to_rad(current_angle)
 	velocity = Vector2(cos(radian), sin(radian)) * (current_speed * 60.0)
 
-# self-explanatory.
-func is_danmaku(input) -> bool:
-	return input is Bullet or input is GPUParticles2D#TODO: or laser or obstacle
+# Wraps an angle in degrees to a single turn, in radians. Transforms are too imprecise for huge angles.
+func _to_rotation(degrees: float) -> float:
+	return deg_to_rad(fposmod(degrees, 360))
 
-
-# Simple function that waits for a certain amount of frames.
+## Simple function that waits for a certain amount of frames.
 func frame_timer(frames: int) -> void:
 	for i in frames:
-		if is_inside_tree():
-			await get_tree().physics_frame
-
-#func find_angle_to_closest_enemy(pos: Vector2 = self.global_position) -> float:
-	#var enemy_array = get_tree().current_scene.get_node("%GameTray").get_children().filter(is_enemy)
-	#if enemy_array.size() > 0:
-		#enemy_array.sort_custom(sort_closest)
-		#return rad_to_deg(pos.angle_to_point(enemy_array.front().global_position))
-	#return get_angle()
-
-#func is_enemy(input: Node) -> bool:
-	#return input is Enemy
-
-func sort_closest(a, b) -> Variant:
-	return a.global_position.distance_to(global_position) < b.global_position.distance_to(global_position)
+		await Gametray.get_tree().physics_frame
 
 ## Accelerates a bullet to a given speed over time.
 ## If accelerate is called again while already accelerating, the current acceleration is overridden.
@@ -183,7 +298,7 @@ func accelerate(final_speed: float, time_sec: float) -> void:
 	accel_tween.tween_method(set_speed, get_speed(), final_speed, time_sec)
 	await accel_tween.finished
 	accelerating = false
-	emit_signal("acceleration_finished")
+	acceleration_finished.emit()
 
 func kill_acceleration() -> void:
 	if accel_tween != null: accel_tween.kill()
@@ -193,33 +308,99 @@ func change_angle(new_angle: float, time_sec: float, tween_ease: Tween.EaseType 
 	var tween = create_tween().set_ease(tween_ease).set_trans(trans_type)
 	tween.tween_method(set_angle, get_angle(), new_angle, time_sec)
 
+## Creates a Tween that stops when the bullet is freed, the same as Node.create_tween().
+func create_tween() -> Tween:
+	var tween: Tween = Gametray.bullets.create_tween()
+	_tweens.append(tween)
+	return tween
+
+func kill_tweens() -> void:
+	for tween in _tweens:
+		tween.kill()
+	_tweens.clear()
+
 func disable_hitbox() -> void:
-	$Hitbox.set_deferred("disabled", true)
+	hitbox_disabled = true
 
 func enable_hitbox() -> void:
-	#if sprite.bullet_type != Danmaku.TYPE_SLAVE:
-	$Hitbox.set_deferred("disabled", false)
+	hitbox_disabled = false
 
 func is_hitbox_disabled() -> bool:
-	return $Hitbox.disabled
+	return hitbox_disabled
 
-func wait(time_sec) -> void:
-	if not is_inside_tree(): await tree_entered
-	await get_tree().create_timer(time_sec, false, true).timeout
+func wait(time_sec: float) -> void:
+	await Tool.quick_timer(time_sec).timeout
 
-func set_behavior(behavior:Callable, args: Array) -> void:
+func set_behavior(behavior: Callable, args: Array) -> void:
 	behavior.call(args)
 
-func set_bullet_type(bullet_type: Danmaku.Bullet_Type):
-	$Sprite.bullet_type = bullet_type
-func get_bullet_type():
-	return $Sprite.bullet_type
-func set_color(color: Color = Color.RED, inverted: bool = false):
-	$Sprite.color = color
-	$Sprite.inverted_color = inverted
-func get_color():
-	return $Sprite.color
-func is_inverted():
-	return $Sprite.inverted_color
-func set_passive_rotation(passive_rotation_degrees: float):
-	$Sprite.passive_rotation = passive_rotation_degrees
+func set_bullet_type(value: Danmaku.Bullet_Type) -> void:
+	bullet_type = value
+func get_bullet_type() -> Danmaku.Bullet_Type:
+	return bullet_type
+func set_color(value: Color = Color.RED, inverted: bool = false) -> void:
+	color = value
+	inverted_color = inverted
+func get_color() -> Color:
+	return color
+func is_inverted() -> bool:
+	return inverted_color
+func set_passive_rotation(passive_rotation_degrees: float) -> void:
+	passive_rotation = passive_rotation_degrees
+
+## Writes how the bullet looks to a MultiMesh buffer. Called by BulletManager.
+## See bullet.gdshader for what the color and custom data mean.
+func write_instance(buffer: PackedFloat32Array, at: int) -> void:
+	var direction: Vector2 = Vector2.from_angle(rotation)
+	var x_axis: Vector2 = direction * (size.x * _anim_scale)
+	var y_axis: Vector2 = direction.orthogonal() * (-size.y * _anim_scale)
+	if sprite_rotation:
+		# The sprite turns inside of the bullet, so stretched bullets keep being stretched the same way.
+		var turn: Vector2 = Vector2.from_angle(sprite_rotation)
+		var turned_x: Vector2 = x_axis * turn.x + y_axis * turn.y
+		y_axis = y_axis * turn.x - x_axis * turn.y
+		x_axis = turned_x
+	buffer[at] = x_axis.x
+	buffer[at + 1] = y_axis.x
+	buffer[at + 3] = position.x
+	buffer[at + 4] = x_axis.y
+	buffer[at + 5] = y_axis.y
+	buffer[at + 7] = position.y
+	buffer[at + 8] = color.r
+	buffer[at + 9] = color.g
+	buffer[at + 10] = color.b
+	buffer[at + 11] = color.a * modulate.a * _anim_alpha
+	buffer[at + 12] = bullet_type * 4 + int(inverted_color) * 2 + int(add_blending)
+	buffer[at + 13] = modulate.r
+	buffer[at + 14] = modulate.g
+	buffer[at + 15] = modulate.b
+
+## The size the bullet is drawn at, including the spawning and clearing animations.
+func get_visual_size() -> Vector2:
+	return size * _anim_scale
+
+#region Hitbox
+
+func _update_bound() -> void:
+	bound = (hitbox.origin.length() + HITBOX_RADIUS * maxf(hitbox.x.length(), hitbox.y.length())) \
+	* maxf(absf(size.x), absf(size.y))
+
+## Whether the bullet's hitbox can currently hit something.
+func can_hit() -> bool:
+	return not (hitbox_disabled or harmless or dead)
+
+## Whether the bullet's hitbox overlaps the given circle.
+## Hitboxes can be ellipses. As in Godot's own circle collision, the ellipse is measured
+## along the line between the two centers.
+func touches_circle(center: Vector2, radius: float) -> bool:
+	var reach: float = bound + radius
+	if position.distance_squared_to(center) > reach * reach: return false
+	var shape: Transform2D = Transform2D(rotation, size, 0, position) * hitbox
+	var offset: Vector2 = center - shape.origin
+	var distance: float = offset.length()
+	if is_zero_approx(distance): return true
+	var direction: Vector2 = offset / distance
+	var extent: float = HITBOX_RADIUS * Vector2(shape.x.dot(direction), shape.y.dot(direction)).length()
+	return distance < radius + extent
+
+#endregion

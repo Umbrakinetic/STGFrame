@@ -136,7 +136,7 @@ func reset_spell_ui():
 
 func _process(delta: float) -> void:
 	##real-time debug info
-	%DebugBulletCount.text = "Bullet Count: " + str(Gametray.bullet_list.size())
+	%DebugBulletCount.text = "Bullet Count: " + str(Gametray.bullets.list.size())
 	%DebugFPS.text = "FPS: " + str(snappedi(Engine.get_frames_per_second(), 1))
 	
 	if boss != null:

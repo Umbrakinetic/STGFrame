@@ -16,6 +16,10 @@ func _physics_process(delta: float) -> void:
 		var parent = i.get_parent()
 		if parent is Enemy:
 			parent.take_damage(2)
+	
+	for bullet in Gametray.bullets.get_bullets_in_rectangle($CollisionShape2D):
+		if not bullet.player_bullet and bullet.cancellable:
+			bullet.start_free()
 
 func _ready() -> void:
 	player._set_invincibility(4)
@@ -33,8 +37,3 @@ func _ready() -> void:
 	else:
 		player.speed = player.default_speed
 	queue_free()
-
-
-func _on_body_entered(body: Node2D) -> void:
-	if body is Bullet and not body.is_in_group("playerbullet") and body.cancellable:
-		body.start_free()

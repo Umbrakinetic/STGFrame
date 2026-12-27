@@ -198,6 +198,5 @@ shape = SubResource("CircleShape2D_g4v7s")
 disabled = true
 
 [connection signal="area_entered" from="Grazebox" to="." method="_on_grazebox_area_entered"]
-[connection signal="area_entered" from="Hitbox" to="." method="_on_hitbox_area_entered"]
 [connection signal="timeout" from="InvincibilityTimer" to="." method="_on_invincibility_timer_timeout"]
 [connection signal="area_entered" from="ItemAutoCollectRange" to="." method="_on_item_auto_collect_area_entered"]

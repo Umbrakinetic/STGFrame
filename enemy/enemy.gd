@@ -6,6 +6,20 @@ enum SpriteType {
 	SUNFLOWER_FAIRY,
 }
 
+## Add an entry here for every SpriteType that has a texture.
+var sprite_dict: Dictionary[SpriteType, Texture2D] = {
+	SpriteType.COMMON_FAIRY : preload("uid://dqf8esnt16soc"),
+}
+
+## Which sprite the enemy uses; Danmaku.spawn_enemy() sets this.
+var sprite: SpriteType:
+	set(value):
+		sprite = value
+		if sprite_dict.has(sprite):
+			$Sprite2D.texture = sprite_dict[sprite]
+		else:
+			push_warning("Enemy.sprite_dict has no texture for %s yet." % SpriteType.find_key(sprite))
+
 @export var health: float = 10
 
 @export var drops: Dictionary [Item.ItemType, int]
@@ -70,6 +84,7 @@ func give_drops() -> void:
 			var item: Item = preload("uid://bcdxc2w8v28fs").instantiate()
 			Gametray.call_deferred("add_child", item)
 			item.sprite = type
+			item.type = type
 			item.global_position = global_position + Tool.rand_vector2(128, 128)
 			item.global_position.x = clamp(item.global_position.x, -384, 384)
 			##add item spawning

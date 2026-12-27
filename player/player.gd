@@ -70,16 +70,16 @@ var speed: float = default_speed
 
 signal died
 signal bombed
-signal resources_updated
 signal grazed
-
+signal item_collected
 signal lost
+signal resources_updated
+
+
 
 var focus_tween: Tween
 
 func _unhandled_input(event: InputEvent) -> void:
-	movement_input_direction = Input.get_vector("ui_left", "ui_right","ui_up","ui_down") * int(can_move)
-	
 	if event.is_action_pressed("focus"):
 		focused = true
 		speed = default_speed / 2
@@ -130,13 +130,19 @@ func _physics_process(delta: float) -> void:
 			if i is Laser and not i.is_in_group("playerbullet"):
 				grazed.emit()
 	
-	%GrazeboxSprite.rotation_degrees += 1.5
-
+	# Checked every frame, so that a laser also hits if the player was already inside it when their invincibility ended.
+	if can_be_hit():
+		for i in %Hitbox.get_overlapping_areas():
+			if i is Laser and not i.is_in_group("playerbullet"):
+				hit_by_laser()
+				break
 	
+	%GrazeboxSprite.rotation_degrees += 1.5
 	
 	%InvincibilityIndicator.rotation_degrees -= 1.5
 	%InvincibilityIndicator.scale = Vector2.ONE * min(%InvincibilityTimer.time_left, 1)
 	
+	movement_input_direction = Input.get_vector("ui_left", "ui_right","ui_up","ui_down") * int(can_move)
 	velocity = movement_input_direction * delta * 60 * speed
 	var collision: = move_and_slide()
 	
@@ -155,9 +161,14 @@ func _shoot():
 	pass
 
 var hit_this_frame: bool = false
+
+## Bombing protects the player until the bomb is over, even if it lasts longer than its invincibility.
+func can_be_hit() -> bool:
+	return not (invincible or hit_this_frame or bombing)
+
 ## Called by the BulletManager while an enemy bullet touches the player.
 func hit_by_bullet(bullet: Bullet) -> void:
-	if not invincible and not hit_this_frame:
+	if can_be_hit():
 		hit_this_frame = true
 		can_move = false
 		%DeathSound.play()
@@ -175,9 +186,8 @@ func hit_by_bullet(bullet: Bullet) -> void:
 		await get_tree().physics_frame
 		hit_this_frame = false
 
-func _on_hitbox_area_entered(area: Node2D) -> void:
-	if area is Laser and not area.is_in_group("playerbullet") == true and \
-	not invincible and not hit_this_frame:
+func hit_by_laser() -> void:
+	if can_be_hit():
 		hit_this_frame = true
 		can_move = false
 		%DeathSound.play()
@@ -230,12 +240,20 @@ func get_graze_radius() -> float:
 func _on_grazebox_area_entered(area: Area2D) -> void:
 	if area is Item:
 		area.queue_free()
+		item_collected.emit(area.type)
+		_item_collected(area.type)
 
 func _collect_all_items():
 	for i in get_tree().get_nodes_in_group("item"):
 		i.tracking_player = true
-
-
+	
 func _on_item_auto_collect_area_entered(area: Area2D) -> void:
 	if area is Item:
 		area.tracking_player = true
+
+func _item_collected(type: Item.ItemType):
+	match type:
+		Item.ItemType.EXTEND:
+			lives += 1
+		Item.ItemType.BOMB:
+			bombs += 1

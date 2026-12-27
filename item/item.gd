@@ -11,6 +11,8 @@ var tracking_player:  bool = false
 var sprite_dict: Dictionary[ItemType, Texture2D] = {
 	ItemType.POINT  : preload("uid://cj2flfxe1v0qw"),
 	ItemType.POWER  : preload("uid://4jpdwepgww7b"),
+	ItemType.EXTEND : preload("uid://eh52aramomk4"),
+	ItemType.BOMB   : preload("uid://c38lqhu43i38y"),
 }
 
 enum ItemType {
@@ -19,6 +21,8 @@ enum ItemType {
 	EXTEND,
 	BOMB,
 }
+
+var type:  ItemType
 
 var sprite: ItemType:
 	set(value):

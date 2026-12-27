@@ -29,9 +29,11 @@ func clear():
 	for i in get_children():
 		if i != bullets: i.queue_free()
 
-## The max amount of bullets allowed to exist at any one point.[br]
-## If the current bullet count is at the maximum, Danmaku.Spawn_Bullet() will remove the oldest bullet to make room.
-var max_bullet_count: int = 1000
+## The max amount of enemy bullets allowed to exist at any one point.[br]
+## Player bullets are counted separately, and have their own limit of the same size.[br]
+## Past the limit, the oldest bullets are removed to make room. Bullets that aren't cancellable are never removed,
+## so they can go over it.
+var max_bullet_count: int = 3000
 
 ## A copy of the list of all bullets, oldest first.
 var bullet_list: Array[Bullet]:

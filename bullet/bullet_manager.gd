@@ -61,16 +61,32 @@ func add(bullet: Bullet) -> void:
 func _begin_pending() -> void:
 	var begun: Array[Bullet] = _pending
 	_pending = []
+	_enforce_limit()
 	for bullet in begun:
 		if is_instance_valid(bullet): bullet.begin()
 
-## Removes the oldest bullet immediately.
-func remove_oldest() -> void:
+# Removes the oldest bullets past Gametray.max_bullet_count, which applies to enemy and player bullets separately.
+func _enforce_limit() -> void:
+	if list.size() <= Gametray.max_bullet_count: return
+	
+	var enemy_excess: int = -Gametray.max_bullet_count
+	var player_excess: int = -Gametray.max_bullet_count
 	for bullet in list:
-		if not bullet.dead:
-			bullet.start_free(Danmaku.DELETE_INSTANT)
-			bullet.dead = true
-			return
+		if bullet.dead: continue
+		if bullet.player_bullet: player_excess += 1
+		else: enemy_excess += 1
+	
+	for i in list.size():
+		if enemy_excess <= 0 and player_excess <= 0: return
+		var bullet: Bullet = list[i]
+		if bullet.dead or not (bullet.cancellable or bullet.freeing): continue
+		if bullet.player_bullet:
+			if player_excess <= 0: continue
+			player_excess -= 1
+		else:
+			if enemy_excess <= 0: continue
+			enemy_excess -= 1
+		bullet.start_free(Danmaku.DELETE_INSTANT)
 
 ## Removes every bullet immediately, without any animation.
 func clear() -> void:

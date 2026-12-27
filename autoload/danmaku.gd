@@ -141,8 +141,6 @@ enum BulletDeleteType { ## Reference for how a bullet should visually be cleared
 
 #region Bullets
 func spawn_bullet(spawn_position: Vector2, speed: float, angle: float, type: Bullet_Type = TYPE_CIRCLE, color: Color = Color.RED, origin: Node2D = null, delay: float = 0.2, distance: float = 0, bearing: float = 0 ) -> Bullet:
-	if Gametray.bullets.list.size() >= Gametray.max_bullet_count:
-		Gametray.bullets.remove_oldest()
 	var bullet: Bullet = Bullet.new()
 	bullet.set_speed(speed)
 	bullet.set_angle(angle)
@@ -176,25 +174,26 @@ func spawn_circle(count: int, spawn_position: Vector2, speed: float, angle: floa
 
 func spawn_arc(count: int, spawn_position: Vector2, speed: float, angle: float, type: Bullet_Type = TYPE_CIRCLE, color: Color = Color.RED, origin: Node2D = null, spread: float = 15, delay: float = 0.2, distance: float = 0) -> Array[Bullet]:
 	var arc: Array[Bullet]
-	var bullet_angle = angle 
-	bullet_angle -= spread / count
-	if not count % 2:
-		bullet_angle -= (spread/float(count)) / 2.0
+	var step: float = spread / count
+	# The middle of the arc is always at the given angle.
+	var bullet_angle: float = angle - step * (count - 1) / 2.0
 	for i in count:
 		var b = Danmaku.spawn_bullet(spawn_position, speed, bullet_angle, type, color, origin, delay, distance, bullet_angle)
-		bullet_angle += spread / float(count)
+		bullet_angle += step
 		arc.append(b)
 	return arc
 
+## Spawns a line of bullets from point1 to point2, with one at each end.
+## Use "await" when calling this, because it can wait between bullets.
 func bullet_line(point1: Vector2, point2: Vector2, bullet_count: int = 5, wait_time: float = 0, origin: Node = null) -> Array[Bullet]:
 	var array: Array[Bullet] = []
-	for i in bullet_count - 1:
+	for i in bullet_count:
 		var changed_angle: float = rad_to_deg(point1.angle_to_point(point2))
-		var final_pos: Vector2 = lerp(point1, point2, float(i) / float(bullet_count - 1))
+		var final_pos: Vector2 = point1.lerp(point2, float(i) / maxi(bullet_count - 1, 1))
 		#var final_angle: float = rad_to_deg(final_pos.angle_to_point(Global.player.global_position))
 		
 		var b = Danmaku.spawn_bullet(final_pos, 0, changed_angle, TYPE_ARROWHEAD, Color.BLUE, origin)
-		array.append_array(b)
+		array.append(b)
 		
 		if wait_time > 0:
 			await get_tree().create_timer(wait_time, false, true).timeout
@@ -227,14 +226,15 @@ func set_player_bullet(bullet: Bullet, damage_value: float = 10) -> void:
 
 func spawn_laser(position: Vector2, angle: float, length: float = 256, width: float = 1, delay_sec: float = 1.5, lifetime_sec: float = 3, color: Color = Color.RED) -> Laser:
 	var laser: Laser = preload("uid://dvftgtad5v74q").instantiate()
+	# Set before the laser is added, because it starts its delay as soon as it's ready.
+	laser.delay_frames = int(delay_sec * 60)
+	laser.lifetime_frames = int(lifetime_sec * 60)
 	#Gametray.call_deferred("add_child", laser)
 	Gametray.add_child(laser)
 	# Wrapped to a single turn, because nodes are too imprecise for huge angles such as those from randi().
 	laser.global_rotation_degrees = fposmod(angle, 360)
 	laser.length = length
 	laser.width = width
-	laser.delay_frames = int(delay_sec * 60)
-	laser.lifetime_frames = int(lifetime_sec * 60)
 	laser.color = color
 	
 	laser.global_position = position
@@ -284,6 +284,7 @@ func spawn_enemy(position: Vector2, health: float = 10, sprite: Enemy.SpriteType
 	var enemy_scene = preload("uid://etx7et4252gc")
 	var enemy = enemy_scene.instantiate()
 	enemy.health = health
+	enemy.sprite = sprite
 	Gametray.add_child(enemy)
 	enemy.global_position = position
 	

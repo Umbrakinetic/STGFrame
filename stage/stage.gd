@@ -7,6 +7,8 @@ static var player: Player:
 		player = value
 		Gametray.player_defined.emit()
 
+static var dialogue: Dialogue
+
 var player_scene: PackedScene = Gametray.chosen_player_type
 var background_scene: PackedScene
 var spellcard_background_scene: PackedScene
@@ -38,6 +40,9 @@ func _ready():
 		add_child(spellcard_background)
 		spellcard_background.global_position = Vector2(-384, -240)
 	else: printerr("no spellcard background provided for this stage!")
+	
+	if dialogue == null:
+		dialogue = %GameUI.get_node("Dialogue")
 	
 	background_fadein()
 	

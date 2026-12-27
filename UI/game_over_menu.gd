@@ -9,6 +9,9 @@ func pause():
 	get_tree().paused = true
 	show()
 	%ContinueButton.grab_focus()
+	
+	for i in InputMap.get_actions():
+		Input.action_release(i)
 
 func _on_continue_button_pressed() -> void:
 	Gametray.continued_run = true

@@ -33,7 +33,11 @@ var can_bomb : bool = true
 
 var focused: bool = false:
 	set(value):
+		if value == focused: return
 		focused = value
+		speed = default_speed / 2 if focused else default_speed
+		change_focus_scale(0.2, Vector2.ONE if focused else Vector2.ZERO)
+		$ItemAutoCollectRange/CollisionShape2D.disabled = not focused
 		if focused:
 			_focused()
 		else:
@@ -45,16 +49,11 @@ func _unfocused():
 
 var shooting: bool = false:
 	set(value):
-		if not can_shoot: 
-			shooting = false
-		else:
-			if shooting == false and value == true:
-				started_shooting()
-			elif shooting == true and value == false:
-				stopped_shooting()
-			shooting = value
-			
-				
+		value = value and can_shoot
+		if value == shooting: return
+		shooting = value
+		if shooting: started_shooting()
+		else: stopped_shooting()
 
 func started_shooting():
 	pass
@@ -67,6 +66,8 @@ var invincible: bool = false:
 	set(value):
 		invincible = value
 var speed: float = default_speed
+## While above 0, the player moves at this speed instead, whether focused or not. Set it back to 0 to end it.
+var speed_override: float = 0
 
 signal died
 signal bombed
@@ -80,21 +81,6 @@ signal resources_updated
 var focus_tween: Tween
 
 func _unhandled_input(event: InputEvent) -> void:
-	if event.is_action_pressed("focus"):
-		focused = true
-		speed = default_speed / 2
-		change_focus_scale(0.2, Vector2.ONE)
-		$ItemAutoCollectRange/CollisionShape2D.disabled = false
-	elif event.is_action_released("focus"):
-		focused = false
-		speed = default_speed
-		change_focus_scale(0.2, Vector2.ZERO)
-		$ItemAutoCollectRange/CollisionShape2D.disabled = true
-	if event.is_action_pressed("shoot"):
-		shooting = true
-	elif event.is_action_released("shoot"):
-		shooting = false
-	
 	if event.is_action_pressed("bomb") and bombs > 0 and not bombing and not respawning and can_bomb:
 		_collect_all_items()
 		bombs -= 1
@@ -130,11 +116,15 @@ func _physics_process(delta: float) -> void:
 			if i is Laser and not i.is_in_group("playerbullet"):
 				grazed.emit()
 	
+	# Checked every frame instead of in _unhandled_input, so that keys released while paused aren't missed.
+	focused = Input.is_action_pressed("focus")
+	shooting = Input.is_action_pressed("shoot") and not respawning and not bombing
+	
 	# Checked every frame, so that a laser also hits if the player was already inside it when their invincibility ended.
 	if can_be_hit():
 		for i in %Hitbox.get_overlapping_areas():
-			if i is Laser and not i.is_in_group("playerbullet"):
-				hit_by_laser()
+			if (i is Laser and not i.is_in_group("playerbullet")) or i.get_parent() is Enemy:
+				hit()
 				break
 	
 	%GrazeboxSprite.rotation_degrees += 1.5
@@ -143,7 +133,7 @@ func _physics_process(delta: float) -> void:
 	%InvincibilityIndicator.scale = Vector2.ONE * min(%InvincibilityTimer.time_left, 1)
 	
 	movement_input_direction = Input.get_vector("ui_left", "ui_right","ui_up","ui_down") * int(can_move)
-	velocity = movement_input_direction * delta * 60 * speed
+	velocity = movement_input_direction * delta * 60 * (speed_override if speed_override > 0 else speed)
 	var collision: = move_and_slide()
 	
 	if invincible:
@@ -153,7 +143,7 @@ func _physics_process(delta: float) -> void:
 	if not invincible and not visible:
 		show()
 	
-	if shooting and not frame_count % 4 and not respawning and not bombing:
+	if shooting and not frame_count % 4:
 		_shoot()
 		%ShootSound.play()
 
@@ -166,31 +156,14 @@ var hit_this_frame: bool = false
 func can_be_hit() -> bool:
 	return not (invincible or hit_this_frame or bombing)
 
-## Called by the BulletManager while an enemy bullet touches the player.
-func hit_by_bullet(bullet: Bullet) -> void:
+## Called while a bullet, laser or enemy touches the player. [br]
+## If a bullet caused the hit, pass it in so that it gets cleared.
+func hit(bullet: Bullet = null) -> void:
 	if can_be_hit():
 		hit_this_frame = true
 		can_move = false
 		%DeathSound.play()
-		bullet.start_free()
-		set_deferred("invincible", true)
-		for i in 8:
-			await get_tree().physics_frame
-		if bombing: 
-			can_move = true
-			hit_this_frame = false
-			return
-		can_shoot = false
-		_die()
-		
-		await get_tree().physics_frame
-		hit_this_frame = false
-
-func hit_by_laser() -> void:
-	if can_be_hit():
-		hit_this_frame = true
-		can_move = false
-		%DeathSound.play()
+		if bullet != null: bullet.start_free()
 		set_deferred("invincible", true)
 		for i in 8:
 			await get_tree().physics_frame
@@ -219,7 +192,6 @@ func _die():
 	%Sprite.show()
 	respawning = false
 	can_move = true
-	can_shoot = true
 	await Tool.quick_timer(3).timeout
 	
 	show()

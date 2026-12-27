@@ -23,7 +23,7 @@ func _physics_process(delta: float) -> void:
 
 func _ready() -> void:
 	player._set_invincibility(4)
-	player.speed = 100
+	player.speed_override = 100
 	
 	scale.y = 0
 	var twn = Tool.quick_tween(self, "scale:y", 1, 1, Tween.EASE_OUT)
@@ -32,8 +32,5 @@ func _ready() -> void:
 	
 	await twn.finished
 	player.bombing = false
-	if player.focused:
-		player.speed = player.default_speed / 2
-	else:
-		player.speed = player.default_speed
+	player.speed_override = 0
 	queue_free()

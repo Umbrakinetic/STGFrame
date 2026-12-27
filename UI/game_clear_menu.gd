@@ -9,6 +9,9 @@ func pause():
 	get_tree().paused = true
 	show()
 	%MainMenuButton.grab_focus()
+	
+	for i in InputMap.get_actions():
+		Input.action_release(i)
 
 func _unhandled_input(event: InputEvent) -> void:
 	if get_viewport().gui_get_focus_owner() is Button:

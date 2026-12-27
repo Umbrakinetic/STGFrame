@@ -159,7 +159,7 @@ func _check_player(bullet: Bullet, player: Player, center: Vector2, hit_radius: 
 		bullet.grazed = true
 		player.grazed.emit()
 	if bullet.touches_circle(center, hit_radius):
-		player.hit_by_bullet(bullet)
+		player.hit(bullet)
 
 func _check_enemies(bullet: Bullet, enemies: Array[Enemy]) -> void:
 	for enemy in enemies:

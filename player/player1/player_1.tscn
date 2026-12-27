@@ -91,7 +91,7 @@ shape = SubResource("CircleShape2D_4flbx")
 unique_name_in_owner = true
 z_index = 50
 collision_layer = 0
-collision_mask = 8
+collision_mask = 10
 monitorable = false
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="Hitbox" unique_id=1506896550]

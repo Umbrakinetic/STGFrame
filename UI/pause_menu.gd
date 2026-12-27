@@ -15,6 +15,9 @@ func pause():
 	
 	await get_tree().process_frame
 	switched_pause_this_frame = false
+	
+	for i in InputMap.get_actions():
+		Input.action_release(i)
 
 func _unhandled_input(event: InputEvent) -> void:
 	if Input.is_action_just_pressed("pause") and not switched_pause_this_frame:

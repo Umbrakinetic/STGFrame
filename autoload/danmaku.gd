@@ -140,23 +140,19 @@ enum BulletDeleteType { ## Reference for how a bullet should visually be cleared
 }
 
 #region Bullets
-const BULLET = preload("uid://pxmibwiq84n0")
-
 func spawn_bullet(spawn_position: Vector2, speed: float, angle: float, type: Bullet_Type = TYPE_CIRCLE, color: Color = Color.RED, origin: Node2D = null, delay: float = 0.2, distance: float = 0, bearing: float = 0 ) -> Bullet:
-	if Gametray.bullet_list.size() > Gametray.max_bullet_count:
-		Gametray.bullet_list.pop_front().start_free(BulletDeleteType.DELETE_INSTANT)
-	var bullet: Bullet = BULLET.instantiate()
+	if Gametray.bullets.list.size() >= Gametray.max_bullet_count:
+		Gametray.bullets.remove_oldest()
+	var bullet: Bullet = Bullet.new()
 	bullet.set_speed(speed)
 	bullet.set_angle(angle)
 	bullet.delay = delay
 	
-	bullet.get_node("Sprite").color = color
-	bullet.get_node("Sprite").bullet_type = (type)
+	bullet.color = color
+	bullet.bullet_type = type
 	#if origin != null: bullet.origin  = origin
 	
-	Gametray.call_deferred("add_child", bullet)
-	#Gametray.add_child(bullet)
-	Gametray.bullet_list.append(bullet)
+	Gametray.bullets.add(bullet)
 	if distance:
 		bullet.position = spawn_position + (Vector2(cos(deg_to_rad(bearing)), sin(deg_to_rad(bearing))) * distance)
 	else: 
@@ -166,7 +162,7 @@ func spawn_bullet(spawn_position: Vector2, speed: float, angle: float, type: Bul
 
 func spawn_slave(spawn_position: Vector2 = Vector2.ZERO, passive_rotation: float = 2) -> Bullet:
 	var slave = spawn_bullet(spawn_position, 0, 90, TYPE_SLAVE, Color.WHITE, null, 0)
-	slave.get_node("%Sprite").passive_rotation = passive_rotation
+	slave.passive_rotation = passive_rotation
 	slave.z_index -= 10
 	return slave
 
@@ -208,8 +204,8 @@ func bullet_line(point1: Vector2, point2: Vector2, bullet_count: int = 5, wait_t
 # this means it hits enemies and not the player, has a "damage" value and attributes which affect its damage.
 # also lowers its z-index as enemy bullets are more important than player bullets
 func set_player_bullet(bullet: Bullet, damage_value: float = 10) -> void:
-	bullet.add_to_group("playerbullet")
-	bullet.set_meta("Damage", damage_value)
+	bullet.player_bullet = true
+	bullet.damage = damage_value
 	bullet.z_index -= 10
 	
 #endregion
@@ -233,7 +229,8 @@ func spawn_laser(position: Vector2, angle: float, length: float = 256, width: fl
 	var laser: Laser = preload("uid://dvftgtad5v74q").instantiate()
 	#Gametray.call_deferred("add_child", laser)
 	Gametray.add_child(laser)
-	laser.global_rotation_degrees = angle
+	# Wrapped to a single turn, because nodes are too imprecise for huge angles such as those from randi().
+	laser.global_rotation_degrees = fposmod(angle, 360)
 	laser.length = length
 	laser.width = width
 	laser.delay_frames = int(delay_sec * 60)

@@ -18,17 +18,25 @@ var full_run: bool = false
 ## Did the player game over and choose "Continue" during this playthrough?
 var continued_run: bool = false
 
+## Moves, collides and draws every bullet.
+var bullets: BulletManager = BulletManager.new()
+
+func _init() -> void:
+	add_child(bullets)
+
 func clear():
+	bullets.clear()
 	for i in get_children():
-		i.queue_free()
+		if i != bullets: i.queue_free()
 
 ## The max amount of bullets allowed to exist at any one point.[br]
-## If the current bullet count is at the maximum, Danmaku.Spawn_Bullet() will not create a bullet.
+## If the current bullet count is at the maximum, Danmaku.Spawn_Bullet() will remove the oldest bullet to make room.
 var max_bullet_count: int = 1000
 
-var bullet_list: Array = []:
+## A copy of the list of all bullets, oldest first.
+var bullet_list: Array[Bullet]:
 	get():
-		return get_tree().get_nodes_in_group("bullet")
+		return bullets.list.duplicate()
 
 var laser_list: Array = []:
 	get():

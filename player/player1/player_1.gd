@@ -84,19 +84,8 @@ func _bomb():
 		b.cancellable = false
 		b.lifetime_frames = 180 - (18 * i)
 		
-		var b_area = Area2D.new()
-		var col = CollisionShape2D.new()
-		b.add_child(b_area)
-		b_area.add_child(col)
-		
-		col.shape = CircleShape2D.new()
-		col.shape.radius = 50
-		b_area.set_collision_mask_value(2, true)
-		b_area.set_collision_mask_value(3, true)
-		b_area.monitorable = false
-		
-		bomb_bullet_behavior(b, b_area)
-		b.started_freeing.connect(bomb_bullet_expire.bind(b_area))
+		bomb_bullet_behavior(b)
+		b.started_freeing.connect(bomb_bullet_expire)
 		
 		hue += 1 / 6.0
 		await Tool.quick_timer(0.4).timeout
@@ -104,23 +93,25 @@ func _bomb():
 	await Tool.quick_timer(1.5).timeout 
 	bombing = false
 
-func bomb_bullet_behavior(b: Bullet, a: Area2D):
+## The area around a bomb bullet that damages enemies and clears bullets.
+func get_bomb_radius(b: Bullet) -> float:
+	return 50 * b.get_visual_size().x
+
+func bomb_bullet_behavior(b: Bullet):
 	while is_instance_valid(b):
-		for i in a.get_overlapping_areas():
-			if i.get_parent() is Enemy:
-				i.get_parent().take_damage(0.4)
-				
-		for i in a.get_overlapping_bodies():
-			if i is Bullet and not i.is_in_group("playerbullet") and i.cancellable:
+		for enemy in Gametray.bullets.get_enemies_in_circle(b.global_position, get_bomb_radius(b)):
+			enemy.take_damage(0.4)
+		
+		for i in Gametray.bullets.get_bullets_in_circle(b.global_position, get_bomb_radius(b)):
+			if not i.player_bullet and i.cancellable:
 				i.start_free()
 		
 		await get_tree().physics_frame
 
-func bomb_bullet_expire(b: Bullet, a: Area2D):
-	for i in a.get_overlapping_areas():
-			if i.get_parent() is Enemy:
-				i.get_parent().take_damage(25)
+func bomb_bullet_expire(b: Bullet):
+	for enemy in Gametray.bullets.get_enemies_in_circle(b.global_position, get_bomb_radius(b)):
+		enemy.take_damage(25)
 	
 	for i: Bullet in Gametray.bullet_list:
-		if i.global_position.distance_to(b.global_position) < 384 and not i.is_in_group("playerbullet"):
+		if i.global_position.distance_to(b.global_position) < 384 and not i.player_bullet:
 			i.start_free()

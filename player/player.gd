@@ -66,8 +66,6 @@ var movement_input_direction: Vector2
 var invincible: bool = false:
 	set(value):
 		invincible = value
-		%Hitbox.set_collision_mask_value(3, not value)
-		%Grazebox.set_collision_mask_value(3, not value)
 var speed: float = default_speed
 
 signal died
@@ -157,18 +155,19 @@ func _shoot():
 	pass
 
 var hit_this_frame: bool = false
-func _on_hitbox_body_entered(body: Node2D) -> void:
-	if body is Bullet and not body.is_in_group("playerbullet") == true and \
-	not invincible and not hit_this_frame:
+## Called by the BulletManager while an enemy bullet touches the player.
+func hit_by_bullet(bullet: Bullet) -> void:
+	if not invincible and not hit_this_frame:
 		hit_this_frame = true
 		can_move = false
 		%DeathSound.play()
-		body.start_free()
+		bullet.start_free()
 		set_deferred("invincible", true)
 		for i in 8:
 			await get_tree().physics_frame
 		if bombing: 
 			can_move = true
+			hit_this_frame = false
 			return
 		can_shoot = false
 		_die()
@@ -187,6 +186,7 @@ func _on_hitbox_area_entered(area: Node2D) -> void:
 			await get_tree().physics_frame
 		if bombing: 
 			can_move = true
+			hit_this_frame = false
 			return
 		_die()
 		
@@ -221,11 +221,11 @@ func _set_invincibility(time: float):
 func _on_invincibility_timer_timeout() -> void:
 	invincible = false
 
-func _on_grazebox_body_entered(body: Node2D) -> void:
-	if body is Bullet and not body.is_in_group("playerbullet") and not body.is_in_group("grazed"):
-		body.add_to_group("grazed")
-		emit_signal("grazed")
+func get_hitbox_radius() -> float:
+	return %Hitbox.get_node("CollisionShape2D").shape.radius
 
+func get_graze_radius() -> float:
+	return %Grazebox.get_node("CollisionShape2D").shape.radius
 
 func _on_grazebox_area_entered(area: Area2D) -> void:
 	if area is Item:

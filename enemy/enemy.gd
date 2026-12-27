@@ -12,6 +12,8 @@ enum SpriteType {
 
 @onready var player = Stage.player
 
+@onready var hitbox: Hitbox = $Hitbox
+
 ## Determines whether the enemy can go past the off-screen borders that clear bullets
 ## and enemies by default.
 var allowed_out_of_bounds: bool = false
@@ -32,12 +34,12 @@ func _physics_process(delta: float) -> void:
 
 var dying: bool = false
 
-func _on_hitbox_body_entered(body: Node2D) -> void:
-	if body is Bullet and body.is_in_group("playerbullet"):
-		if body.cancellable: body.start_free()
-		_damaged()
-		if invincible: return
-		take_damage(body.get_meta("Damage"))
+## Called by the BulletManager when a player bullet touches this enemy.
+func hit_by_bullet(bullet: Bullet) -> void:
+	if bullet.cancellable: bullet.start_free()
+	_damaged()
+	if invincible: return
+	take_damage(bullet.damage)
 
 
 func take_damage(damage_value: float) -> void:

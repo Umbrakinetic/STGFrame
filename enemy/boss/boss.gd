@@ -92,8 +92,6 @@ func _die() -> void:
 	else:
 		defeated.emit()
 		queue_free()
-
-
 	
 	for i in Gametray.laser_list:
 		i.start_free()

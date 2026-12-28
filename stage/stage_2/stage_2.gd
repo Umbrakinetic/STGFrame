@@ -48,6 +48,7 @@ func boss_tst_1() -> void:
 	boss = new_boss
 	spellcard_background.boss = boss
 	%GameUI.boss_added()
+	boss.start_collection()
 	
 	await boss.defeated
 #endregion

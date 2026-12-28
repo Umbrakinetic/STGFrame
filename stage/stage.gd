@@ -17,7 +17,7 @@ var background: Node
 var spellcard_background: Node
 
 var sections: Array[Callable] = []
-var boss: Enemy
+var boss: Boss
 
 signal section_cleared
 signal all_sections_cleared

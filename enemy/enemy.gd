@@ -93,5 +93,10 @@ func wait(time_sec) -> void:
 	if not is_inside_tree(): await tree_entered
 	await get_tree().create_timer(time_sec, false, true).timeout
 
+## Waits for an exact number of physics frames (60 per second). Like wait(), it stops while the game is paused.
+func wait_frames(frames: int) -> void:
+	# Half a frame short, so that rounding can't add an extra frame.
+	await wait((frames - 0.5) / Engine.physics_ticks_per_second)
+
 func set_behavior(behavior:Callable, args: Array) -> void:
 	behavior.call(args)

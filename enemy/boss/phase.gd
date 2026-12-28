@@ -5,6 +5,10 @@ var boss: Boss
 
 var phase_health: float = 1000
 
+## set this in _init() to make the phase a spellcard, which gives it a red healthbar
+## and to show the name on screen, call boss.declare_spell() when the spellcard starts.
+var spell_name: String = ""
+
 ## Does the boss give item pickups after this phase?
 var give_drops: bool = true
 

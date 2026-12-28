@@ -4,12 +4,15 @@ var circle_count = 18
 var circle_radius = 128
 var circle_angle = randi()
 
+func _init() -> void:
+	spell_name = "Development Sign \"Test Pattern\""
+
 func _ready() -> void:
 	boss.invincible = true
 	var move_tween = Tool.quick_tween(boss, "global_position", Vector2.ZERO, 1, Tween.EASE_IN, Tween.TRANS_LINEAR)
 	await move_tween.finished
 	
-	boss.declare_spell("Development Sign \"Test Pattern\"")
+	boss.declare_spell()
 	loop()
 	
 	await Tool.quick_timer(2).timeout

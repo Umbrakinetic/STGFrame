@@ -3,7 +3,7 @@ extends Stage
 func _ready():
 	background_scene = preload("uid://bnvr4tc24o5q0")
 	spellcard_background_scene = preload("uid://c066duutcevli")
-	sections = [enemy_tst_1, stage_dialogue, boss_tst_1]
+	sections = [enemy_tst_1, boss_tst_1]
 	
 	super._ready()
 
@@ -36,16 +36,20 @@ func enemy_tst_1_shoot(args: Array):
 	var enemy = args[0]
 	for i in 24:
 		await enemy.wait(0.3)
-		Danmaku.spawn_bullet(enemy.position, 8, Tool.get_angle_to_player(enemy.position))
+		Danmaku.spawn_bullet(enemy.position, 8, Tool.get_angle_to_player(enemy.position), Danmaku.TYPE_FIREBALL)
 
 	#endregion
 
-func stage_dialogue() -> void:
+	#region boss1
+func boss_tst_1() -> void:
+	full_clear()
+	
 	dialogue.start_dialogue()
 	## Reimu route dialogue
 	if Gametray.chosen_player_type == preload("uid://u5q5a7xl7gpt"):
 		var reimu = dialogue.add_actor(dialogue.ACTOR_SPRITES["Reimu"][0], dialogue.ActorSide.LEFT, true)
 		await dialogue.step("Player1 Dialogue", [reimu])
+		enter_boss()
 		var marisa = dialogue.add_actor(dialogue.ACTOR_SPRITES["Marisa"][0], dialogue.ActorSide.RIGHT, true)
 		await dialogue.step("Player1 Route Enemy Dialogue", [marisa])
 	
@@ -53,22 +57,24 @@ func stage_dialogue() -> void:
 	if Gametray.chosen_player_type == preload("uid://dwasf6mnbwagh"):
 		var marisa = dialogue.add_actor(dialogue.ACTOR_SPRITES["Marisa"][0], dialogue.ActorSide.LEFT, true)
 		await dialogue.step("Player2 Dialogue", [marisa])
+		enter_boss()
 		var reimu = dialogue.add_actor(dialogue.ACTOR_SPRITES["Reimu"][0], dialogue.ActorSide.RIGHT, true)
 		await dialogue.step("Player2 Route Enemy Dialogue", [reimu])
 	
 	dialogue.end_dialogue()
-	
 	await dialogue.finished
-
-	#region boss1
-func boss_tst_1() -> void:
-	full_clear()
-	var new_boss = Danmaku.spawn_boss(preload("uid://fkamamt0yhi1"))
-	boss = new_boss
-	$SpellcardBackground.boss = boss
+	
+	boss.start_collection()
 	%GameUI.boss_added()
 	
 	await boss.defeated
+	
+func enter_boss():
+	var new_boss: Boss = Danmaku.spawn_boss(preload("uid://fkamamt0yhi1"))
+	boss = new_boss
+	Tool.quick_tween(boss, "global_position", Vector2.ZERO, 2, Tween.EASE_OUT)
+	$SpellcardBackground.boss = boss
+	
 	#endregion
 
 #endregion

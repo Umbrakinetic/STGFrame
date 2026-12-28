@@ -81,16 +81,15 @@ func boss_collection_started():
 	for node in %Healthbars.get_children():
 		node.queue_free()
 	healthbars.clear()
-	var c: int = 1
-	for phase in boss.current_collection_size:
+	## The first phase is the rightmost healthbar, so they're added from last to first.
+	for phase_num in range(boss.current_collection_size - 1, -1, -1):
 		var phase_healthbar = preload("uid://ddym65lowcjss").instantiate()
-		if c != boss.current_collection_size:
+		if boss.is_spellcard(phase_num):
 			phase_healthbar.self_modulate = Color.from_hsv(0, 0.5, 1)
 			phase_healthbar.size_flags_stretch_ratio = 0.5
 		
 		%Healthbars.add_child(phase_healthbar)
 		healthbars.push_front(phase_healthbar)
-		c += 1
 	current_healthbar = healthbars[0]
 
 

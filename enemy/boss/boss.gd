@@ -54,7 +54,8 @@ signal defeated
 func _ready() -> void:
 	entered.emit()
 	allowed_out_of_bounds = true
-	
+
+func start_collection() -> void:
 	emit_signal("collection_started")
 	start_phase()
 
@@ -66,8 +67,17 @@ func start_phase() -> void:
 	await get_tree().physics_frame
 	emit_signal("phase_started")
 
-func declare_spell(spell_name: String):
+## Shows a spellcard's name and background. Uses the current phase's spell_name unless given another name.
+func declare_spell(spell_name: String = current_phase.spell_name):
 	emit_signal("spell_declared", spell_name)
+
+## Whether a phase of the current collection is a spellcard, even if that phase hasn't started yet.
+func is_spellcard(phase_num: int) -> bool:
+	# spell_name is set in _init(), so it can only be read from an instance of the phase.
+	var phase: Phase = phases[current_collection_num][phase_num].new()
+	var result: bool = phase.spell_name != ""
+	phase.free()
+	return result
 
 ## when boss health reaches 0, stops the current pattern (phase), 
 ## & waits for a second before starting a new pattern.

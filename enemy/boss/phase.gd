@@ -1,7 +1,7 @@
 class_name Phase
 extends Node
 
-var boss: Enemy
+var boss: Boss
 
 var phase_health: float = 1000
 

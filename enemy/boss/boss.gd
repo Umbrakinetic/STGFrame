@@ -86,6 +86,7 @@ func _die() -> void:
 		await $Phase.end_phase()
 		current_phase_num = 0
 		current_collection_num += 1
+		current_collection_size = phases[current_collection_num].size()
 		emit_signal("collection_started")
 		start_phase()
 		dying = false

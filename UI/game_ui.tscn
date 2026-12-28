@@ -7,9 +7,7 @@
 [ext_resource type="Texture2D" uid="uid://cfpshct2k52qa" path="res://UI/bomb.png" id="6_v6n52"]
 [ext_resource type="Texture2D" uid="uid://bi0yej7noch3r" path="res://UI/life.png" id="7_bjx7l"]
 [ext_resource type="Texture2D" uid="uid://bkjg46lgkqjnh" path="res://UI/spellname.png" id="7_oohqu"]
-[ext_resource type="PackedScene" uid="uid://cheq1keb46jb" path="res://UI/game_over_menu.tscn" id="7_ywmy4"]
 [ext_resource type="PackedScene" uid="uid://b3oitxcmvkqdy" path="res://UI/pause_menu.tscn" id="8_jd38o"]
-[ext_resource type="PackedScene" uid="uid://6j1kfdxn6ira" path="res://UI/game_clear_menu.tscn" id="9_jd38o"]
 [ext_resource type="PackedScene" uid="uid://cu7x0tv2pa8a1" path="res://UI/dialogue.tscn" id="11_oohqu"]
 
 [sub_resource type="LabelSettings" id="LabelSettings_xlnb1"]
@@ -318,17 +316,7 @@ offset_right = 104.0
 offset_bottom = 72.0
 mouse_behavior_recursive = 1
 
-[node name="GameOverMenu" parent="Menus" unique_id=1568294371 instance=ExtResource("7_ywmy4")]
-unique_name_in_owner = true
-visible = false
-layout_mode = 0
-
 [node name="PauseMenu" parent="Menus" unique_id=1678706175 instance=ExtResource("8_jd38o")]
-unique_name_in_owner = true
-visible = false
-layout_mode = 0
-
-[node name="GameClearMenu" parent="Menus" unique_id=181200880 instance=ExtResource("9_jd38o")]
 unique_name_in_owner = true
 visible = false
 layout_mode = 0

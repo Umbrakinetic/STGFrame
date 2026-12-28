@@ -103,7 +103,8 @@ func update_resources() -> void:
 	
 	if lives < 0: 
 		await Tool.quick_timer(1).timeout
-		%GameOverMenu.pause()
+		## Picking up an item while dead runs this twice, so check that the player is still out of lives.
+		if player.lives < 0: %PauseMenu.open(PauseMenu.Mode.GAME_OVER)
 
 
 func set_resource_counter(counter_node, resource_count) -> void:
@@ -167,7 +168,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		%StageClearMenu.hide()
 	
 	if Input.is_action_just_pressed("pause") and not %PauseMenu.switched_pause_this_frame:
-		%PauseMenu.pause()
+		%PauseMenu.open(PauseMenu.Mode.PAUSE)
 	else:
 		%PauseMenu.resume()
 
@@ -175,7 +176,7 @@ func open_stage_clear_menu():
 	%StageClearMenu.show()
 
 func open_game_clear_menu():
-	%GameClearMenu.pause()
+	%PauseMenu.open(PauseMenu.Mode.GAME_CLEAR)
 
 func _on_boss_phase_timer_timeout() -> void:
 	tracking_boss_health = false

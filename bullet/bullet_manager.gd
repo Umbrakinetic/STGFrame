@@ -171,11 +171,14 @@ func _check_enemies(bullet: Bullet, enemies: Array[Enemy]) -> void:
 		elif bullet.touching:
 			bullet.touching.erase(enemy)
 
-## Gets all bullets whose hitbox overlaps a circle.
-func get_bullets_in_circle(center: Vector2, radius: float) -> Array[Bullet]:
+## Gets all bullets whose hitbox overlaps a circle.[br]
+## Bullets that can't hit anything are skipped, unless include_harmless is true. That adds bullets that are still
+## spawning, have their hitbox disabled, or have no hitbox at all (TYPE_SLAVE). Bullets being cleared are always skipped.
+func get_bullets_in_circle(center: Vector2, radius: float, include_harmless: bool = false) -> Array[Bullet]:
 	var found: Array[Bullet] = []
 	for bullet in list:
-		if bullet.can_hit() and bullet.touches_circle(center, radius):
+		if bullet.dead or bullet.freeing: continue
+		if (include_harmless or bullet.can_hit()) and bullet.touches_circle(center, radius):
 			found.append(bullet)
 	return found
 

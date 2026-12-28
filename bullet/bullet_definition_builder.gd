@@ -6,14 +6,12 @@ extends Node2D
 
 @export var bullet_types: PackedStringArray
 
-var anim_count: int = 0
-var anim_frame_count: int = 0
+var anim_time: float = 0
 func _process(delta: float) -> void:
-	anim_count += 1
-	if anim_count % anim_fps == 0: anim_frame_count += 1
+	anim_time += delta
 	for i: Sprite2D in [$TopSprite, $BottomSprite]:
-		i.global_rotation_degrees += passive_rotation
-		i.frame = anim_frame_count % i.hframes
+		i.global_rotation_degrees += passive_rotation * delta * 60
+		i.frame = int(anim_time * anim_fps) % i.hframes
 
 @export_tool_button("Print Bullet Definition List", "Script") var export_bullet_definition_string = export_bullet_definition
 func export_bullet_definition():
@@ -63,6 +61,9 @@ func export_bullet_info():
 	"Vector2" + str(%BulletHitbox.get_transform().origin) + "]),"
 	
 	bullet_info_string += hitbox_string
+	bullet_info_string += "\n\t" + str(passive_rotation) + ","
+	bullet_info_string += "\n\t" + str(frames) + ","
+	bullet_info_string += "\n\t" + str(anim_fps) + ","
 	bullet_info_string += "\n],"
 	
 	print(bullet_info_string)

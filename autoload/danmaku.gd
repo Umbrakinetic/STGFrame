@@ -21,6 +21,7 @@ const TYPE_HEART        = 12
 const TYPE_BUBBLE       = 13
 const TYPE_ICE          = 14
 const TYPE_SLAVE        = 15
+const TYPE_FIREBALL     = 16
 enum Bullet_Type {
 	TYPE_CIRCLE,
 	TYPE_CIRCLEBORDER,
@@ -38,8 +39,13 @@ enum Bullet_Type {
 	TYPE_BUBBLE,
 	TYPE_ICE,
 	TYPE_SLAVE,
+	TYPE_FIREBALL,
 }
 
+
+## In degrees per physics frame, how fast star, flower and bubble bullets spin.
+## To give one type its own speed, replace DEFAULT_SPIN with a number in its type_dict entry.
+const DEFAULT_SPIN: float = 2.0
 
 var type_dict: Dictionary[Bullet_Type, Array] = {
 	TYPE_CIRCLE : [ ## Example:
@@ -48,6 +54,10 @@ var type_dict: Dictionary[Bullet_Type, Array] = {
 		PackedVector2Array([            ##Hitbox Transform
 			Vector2(1.175, 0.0), Vector2(0.0, 1.175), Vector2(0.0, 0.0)
 		]),
+		## The rest is optional. Types that leave these out don't spin and aren't animated.
+		0.0,                            ##Passive Rotation (degrees per physics frame)
+		1,                              ##Animation Frames (side by side in both sprites, all the same width)
+		8,                              ##Animation Speed (frames per second)
 	],
 	TYPE_CIRCLEBORDER : [
 		preload("uid://7bpbsyejv5bf"),
@@ -92,7 +102,8 @@ var type_dict: Dictionary[Bullet_Type, Array] = {
 	TYPE_FLOWER : [
 		preload("uid://dslscb1drwv3x"), 
 		preload("uid://bjageeff3fbrt"), 
-		PackedVector2Array([Vector2(2.045, 0.0), Vector2(0.0, 2.045), Vector2(-2.0, 0.0)])
+		PackedVector2Array([Vector2(2.045, 0.0), Vector2(0.0, 2.045), Vector2(-2.0, 0.0)]),
+		DEFAULT_SPIN,
 	],
 	TYPE_CRYSTAL : [
 		preload("uid://yjrnk7jgufvh"), 
@@ -102,7 +113,8 @@ var type_dict: Dictionary[Bullet_Type, Array] = {
 	TYPE_STAR : [
 		preload("uid://bu8akd05b247a"),
 		preload("uid://bcv24gbarcisc"),
-		PackedVector2Array([Vector2(1.44, 0.0), Vector2(0.0, 1.44), Vector2(0.0, 0.0)])
+		PackedVector2Array([Vector2(1.44, 0.0), Vector2(0.0, 1.44), Vector2(0.0, 0.0)]),
+		DEFAULT_SPIN,
 	],
 	TYPE_HEART : [
 		preload("uid://b0iwcxcemo3yq"), 
@@ -112,7 +124,8 @@ var type_dict: Dictionary[Bullet_Type, Array] = {
 	TYPE_BUBBLE : [
 		preload("uid://dtl6w1hw5o134"),
 		preload("uid://cnhx51yci1jdg"),
-		PackedVector2Array([Vector2(4.45, 0.0), Vector2(0.0, 4.45), Vector2(0.0, 0.0)])
+		PackedVector2Array([Vector2(4.45, 0.0), Vector2(0.0, 4.45), Vector2(0.0, 0.0)]),
+		DEFAULT_SPIN,
 	],
 	TYPE_ICE : [
 		preload("uid://c34ko46fib12r"),
@@ -124,7 +137,14 @@ var type_dict: Dictionary[Bullet_Type, Array] = {
 		null,
 		PackedVector2Array([Vector2.ZERO, Vector2.ZERO, Vector2.ZERO])
 	],
-	
+	TYPE_FIREBALL: [
+	preload("uid://26424uwv68tg"),
+	preload("uid://cq6rmvji4w1fm"),
+	PackedVector2Array([Vector2(1.0, 0.0), Vector2(0.0, 1.0), Vector2(0.0, 0.0)]),
+	0.0,
+	8,
+	8,
+],
 }
 #endregion
 

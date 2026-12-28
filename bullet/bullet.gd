@@ -73,10 +73,18 @@ var accel_tween: Tween
 
 #region Appearance
 
+## Changing this also replaces passive_rotation with the new type's own value,
+## and restarts the sprite's rotation and animation.
 var bullet_type: Danmaku.Bullet_Type = Danmaku.TYPE_CIRCLE:
 	set(value):
 		bullet_type = value
-		var shape: PackedVector2Array = Danmaku.type_dict[value][2]
+		var definition: Array = Danmaku.type_dict[value]
+		passive_rotation = definition[3] if definition.size() > 3 else 0.0
+		animation_frames = maxi(definition[4], 1) if definition.size() > 4 else 1
+		animation_fps = definition[5] if definition.size() > 5 else 8.0
+		sprite_rotation = 0
+		animation_time = 0
+		var shape: PackedVector2Array = definition[2]
 		hitbox = Transform2D(shape[0], shape[1], shape[2])
 		harmless = hitbox == Transform2D(Vector2.ZERO, Vector2.ZERO, Vector2.ZERO)
 		_update_bound()
@@ -118,8 +126,18 @@ var scale: Vector2:
 var z_index: int = 0
 
 ## In degrees, how much the sprite turns per physics frame. Does not affect the hitbox or direction.
+## Each bullet type has its own default (see Danmaku.type_dict), so set this after bullet_type.
 var passive_rotation: float = 0
 var sprite_rotation: float = 0
+
+## How many frames the bullet type's animation has. Set by bullet_type.
+var animation_frames: int = 1
+
+## In frames per second, how fast the animation plays.
+var animation_fps: float = 8
+
+## In seconds, how long the animation has been playing.
+var animation_time: float = 0
 
 #endregion
 
@@ -208,6 +226,7 @@ func tick(delta: float, clear_area: Rect2) -> bool:
 	if spin: init_spin += spin
 	rotation = velocity.angle() + init_spin
 	if passive_rotation: sprite_rotation += deg_to_rad(passive_rotation)
+	if animation_frames > 1: animation_time += delta
 	
 	# Curves the bullet's trajectory.
 	if curve != 0:
@@ -349,8 +368,11 @@ func set_passive_rotation(passive_rotation_degrees: float) -> void:
 	passive_rotation = passive_rotation_degrees
 
 ## Writes how the bullet looks to a MultiMesh buffer. Called by BulletManager.
+## first_cell is where the bullet type's first animation frame is in the shader's list of cells.
 ## See bullet.gdshader for what the color and custom data mean.
-func write_instance(buffer: PackedFloat32Array, at: int) -> void:
+func write_instance(buffer: PackedFloat32Array, at: int, first_cell: int) -> void:
+	var cell: int = first_cell
+	if animation_frames > 1: cell += posmod(int(animation_time * animation_fps), animation_frames)
 	var direction: Vector2 = Vector2.from_angle(rotation)
 	var x_axis: Vector2 = direction * (size.x * _anim_scale)
 	var y_axis: Vector2 = direction.orthogonal() * (-size.y * _anim_scale)
@@ -370,7 +392,7 @@ func write_instance(buffer: PackedFloat32Array, at: int) -> void:
 	buffer[at + 9] = color.g
 	buffer[at + 10] = color.b
 	buffer[at + 11] = color.a * modulate.a * _anim_alpha
-	buffer[at + 12] = bullet_type * 4 + int(inverted_color) * 2 + int(add_blending)
+	buffer[at + 12] = cell * 4 + int(inverted_color) * 2 + int(add_blending)
 	buffer[at + 13] = modulate.r
 	buffer[at + 14] = modulate.g
 	buffer[at + 15] = modulate.b

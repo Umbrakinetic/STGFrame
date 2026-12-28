@@ -8,8 +8,9 @@ class_name BulletManager extends Node2D
 ## How far above their own z_index bullets are drawn, so that they appear on top of nearly everything.
 const Z_OFFSET: int = 10
 
-## The most bullet types the shader supports. If you raise this, raise it in bullet.gdshader too.
-const MAX_TYPES: int = 64
+## The most sprites the shader supports, counting every animation frame of every bullet type.
+## Don't raise this. Godot sends the number to the shader as a 16-bit float, which skips numbers past this point.
+const MAX_CELLS: int = 512
 
 ## Numbers per bullet in a MultiMesh buffer: 8 for the transform, 4 for color, 4 for custom data.
 const STRIDE: int = 16
@@ -30,6 +31,10 @@ class Layer:
 	var count: int = 0
 
 var _layers: Dictionary[int, Layer] = {}
+
+## For each bullet type, the index of its first animation frame in the shader's list of cells.
+var _first_cells: PackedInt32Array = []
+
 var _material: ShaderMaterial
 var _mesh: ArrayMesh
 var _needs_draw: bool = false
@@ -231,7 +236,7 @@ func _draw_bullets() -> void:
 			buffer = layer.buffer
 		
 		var bullet_size: Vector2 = bullet.size * bullet._anim_scale
-		bullet.write_instance(buffer, at)
+		bullet.write_instance(buffer, at, _first_cells[bullet.bullet_type])
 	
 	for used: Layer in _layers.values():
 		if used.count > 0: used.multimesh.buffer = used.buffer
@@ -271,43 +276,64 @@ func _build_mesh() -> void:
 	_mesh = ArrayMesh.new()
 	_mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 
-## Copies every bullet sprite onto one texture, with the top sprites to the right of the bottom ones.
+## Copies every bullet sprite onto one texture. Each bullet type gets a row, and each of its animation frames
+## is a cell in that row: the bottom sprite, with the top sprite to the right of it.
 ## Call this again if you change Danmaku.type_dict while the game is running.
 func _build_material() -> void:
 	const PADDING: int = 1
 	var cells: Array[Vector4] = []
-	cells.resize(MAX_TYPES)
+	_first_cells.resize(Danmaku.type_dict.keys().max() + 1)
+	_first_cells.fill(0)
 	var atlas_size: Vector2i = Vector2i(1, 1)
 	for type: int in Danmaku.type_dict:
-		if type >= MAX_TYPES:
-			push_error("Bullet type %d is past the limit of %d types." % [type, MAX_TYPES])
+		var definition: Array = Danmaku.type_dict[type]
+		var frames: int = _get_frame_count(definition)
+		if cells.size() + frames > MAX_CELLS:
+			push_error("Bullet type %d doesn't fit in the limit of %d sprites, counting animation frames." % [type, MAX_CELLS])
 			continue
 		var cell_size: Vector2i = Vector2i.ZERO
-		for texture: Texture2D in Danmaku.type_dict[type].slice(0, 2):
-			if texture != null: cell_size = cell_size.max(Vector2i(texture.get_size()))
-		cells[type] = Vector4(0, atlas_size.y, cell_size.x, cell_size.y)
-		atlas_size.x = maxi(atlas_size.x, cell_size.x * 2 + PADDING)
+		for texture: Texture2D in definition.slice(0, 2):
+			if texture != null: cell_size = cell_size.max(_get_frame_size(texture, frames))
+		var step: int = (cell_size.x + PADDING) * 2
+		_first_cells[type] = cells.size()
+		for frame in frames:
+			cells.append(Vector4(frame * step, atlas_size.y, cell_size.x, cell_size.y))
+		atlas_size.x = maxi(atlas_size.x, frames * step)
 		atlas_size.y += cell_size.y + PADDING
 	
 	var atlas: Image = Image.create_empty(atlas_size.x, atlas_size.y, false, Image.FORMAT_RGBA8)
+	var next_cell: int = 0
 	for type: int in Danmaku.type_dict:
-		if type >= MAX_TYPES: continue
-		var cell: Vector4 = cells[type]
+		var definition: Array = Danmaku.type_dict[type]
+		var frames: int = _get_frame_count(definition)
+		# Skips the types that didn't fit.
+		if _first_cells[type] != next_cell or next_cell + frames > cells.size(): continue
+		next_cell += frames
 		for layer in 2:
-			var texture: Texture2D = Danmaku.type_dict[type][layer]
+			var texture: Texture2D = definition[layer]
 			if texture == null: continue
 			var image: Image = texture.get_image()
 			if image == null: continue
 			if image.is_compressed(): image.decompress()
 			image.convert(Image.FORMAT_RGBA8)
-			var corner: Vector2i = Vector2i(int(cell.x) + layer * (int(cell.z) + PADDING), int(cell.y))
-			var centered: Vector2i = (Vector2i(int(cell.z), int(cell.w)) - image.get_size()) / 2.0
-			atlas.blit_rect(image, Rect2i(Vector2i.ZERO, image.get_size()), corner + centered)
+			var frame_size: Vector2i = _get_frame_size(texture, frames)
+			for frame in frames:
+				var cell: Vector4 = cells[_first_cells[type] + frame]
+				var corner: Vector2i = Vector2i(int(cell.x) + layer * (int(cell.z) + PADDING), int(cell.y))
+				var centered: Vector2i = (Vector2i(int(cell.z), int(cell.w)) - frame_size) / 2.0
+				atlas.blit_rect(image, Rect2i(Vector2i(frame * frame_size.x, 0), frame_size), corner + centered)
+	cells.resize(MAX_CELLS)
 	
 	if _material == null:
 		_material = ShaderMaterial.new()
 		_material.shader = preload("res://bullet/bullet.gdshader")
 	_material.set_shader_parameter("atlas", ImageTexture.create_from_image(atlas))
 	_material.set_shader_parameter("cells", cells)
+
+func _get_frame_count(definition: Array) -> int:
+	return maxi(definition[4], 1) if definition.size() > 4 else 1
+
+func _get_frame_size(texture: Texture2D, frames: int) -> Vector2i:
+	return Vector2i(texture.get_width() / frames, texture.get_height())
 
 #endregion
